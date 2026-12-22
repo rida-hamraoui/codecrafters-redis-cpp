@@ -55,13 +55,25 @@ int main(int argc, char **argv) {
   int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
   std::cout << "Client connected\n";
   
-  const char* reply = "+PONG\r\n";
-  int sent = send(client_fd, reply, strlen(reply), 0);
-  if(sent < 0){
-    std::cerr << "send failed\n";
-    return 1;
+  char* buffer[1024];
+  while(true){
+    int r = read(client_fd, buffer, sizeof(buffer));
+    if(r < 0){
+      std::cerr << "read failed\n";
+      return 1;
+    }
+    if(r == 0)
+      break;
+      
+    const char* reply = "+PONG\r\n";
+    int sent = send(client_fd, reply, strlen(reply), 0);
+    if(sent < 0){
+      
+    }
   }
+  
    
+  close(client_fd);
   close(server_fd);
 
   return 0;
