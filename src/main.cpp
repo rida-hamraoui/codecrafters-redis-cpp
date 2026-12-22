@@ -52,10 +52,17 @@ int main(int argc, char **argv) {
 
   // Uncomment the code below to pass the first stage
    
-   accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-   std::cout << "Client connected\n";
+  int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+  std::cout << "Client connected\n";
+  
+  const char* reply = "+PONG\r\n";
+  int sent = send(client_fd, reply, strlen(reply), 0);
+  if(sent < 0){
+    std::cerr << "send failed\n";
+    return 1;
+  }
    
-   close(server_fd);
+  close(server_fd);
 
   return 0;
 }
