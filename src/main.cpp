@@ -7,6 +7,26 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <thread>
+
+void handle_client(int client_fd){
+  char* buffer[1024];
+  while(true){
+    int r = read(client_fd, buffer, sizeof(buffer));
+    if(r < 0){
+      std::cerr << "read failed\n";
+    }
+    if(r == 0)
+      break;
+      
+    const char* reply = "+PONG\r\n";
+    int sent = send(client_fd, reply, strlen(reply), 0);
+    if(sent < 0){
+      std::cerr << "send failed\n";
+    }
+  }
+  close(client_fd);
+}
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
@@ -43,37 +63,25 @@ int main(int argc, char **argv) {
     return 1;
   }
   
-  struct sockaddr_in client_addr;
-  int client_addr_len = sizeof(client_addr);
-  std::cout << "Waiting for a client to connect...\n";
-
-  // You can use print statements as follows for debugging, they'll be visible when running tests.
-  std::cout << "Logs from your program will appear here!\n";
-
-  // Uncomment the code below to pass the first stage
-   
-  int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-  std::cout << "Client connected\n";
-  
-  char* buffer[1024];
   while(true){
-    int r = read(client_fd, buffer, sizeof(buffer));
-    if(r < 0){
-      std::cerr << "read failed\n";
-      return 1;
+    struct sockaddr_in client_addr;
+    int client_addr_len = sizeof(client_addr);
+    std::cout << "Waiting for a client to connect...\n";
+
+    // You can use print statements as follows for debugging, they'll be visible when running tests.
+    std::cout << "Logs from your program will appear here!\n";
+    
+    int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+    if(client_fd < 0){
+      std::cerr << "accept failed\n";
+      continue;
     }
-    if(r == 0)
-      break;
-      
-    const char* reply = "+PONG\r\n";
-    int sent = send(client_fd, reply, strlen(reply), 0);
-    if(sent < 0){
-      
-    }
+    std::cout << "Client connected\n";
+
+    std::thread t(handle_client, client_fd);
+    t.detach();
   }
-  
-   
-  close(client_fd);
+
   close(server_fd);
 
   return 0;
