@@ -9,6 +9,11 @@
 #include <netdb.h> 
 #include <thread>
 #include <vector>
+#include <map>
+#include <mutex>
+
+std::map<std::string, std::string> store;
+std::mutex store_mutex;
 
 std::vector<std::string> parse_command(const std::string &data){
   std::vector<std::string> args;
@@ -47,6 +52,20 @@ void handle_client(int client_fd){
       reply = "+PONG\r\n";
     }else if(cmd == "ECHO" && args.size() > 1){
       reply = "$" + std::to_string(args[1].size()) + "\r\n" + args[1] + "\r\n";
+    }else if(cmd == "SET" && args.size() > 2){
+      {
+        std::lock_guard<std::mutex> lock(store_mutex);
+        store[args[1]] = args[2];
+      }
+      reply = "+OK\r\n";
+    }else if(cmd == "GET" && args.size() >1){
+      std::lock_guard<std::mutex> lock(store_mutex);
+      auto it = store.find(args[1]);
+      if(it != store.end()){
+        reply = "$" + std::to_string(it->second.size()) + "\r\n" + it->second + "\r\n";
+      }else{
+        reply = "$-1\r\n";
+      }
     }
       
     int sent = send(client_fd, reply.data(), reply.size(), 0);
