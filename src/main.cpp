@@ -6,23 +6,53 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
-#include <netdb.h>
+#include <netdb.h> 
 #include <thread>
+#include <vector>
+
+std::vector<std::string> parse_command(const std::string &data){
+  std::vector<std::string> args;
+  size_t pos = 0;
+  
+  if(data.empty() || data[pos] != '*') return args;
+  size_t end = data.find("\r\n", pos);
+  int count = std::stoi(data.substr(pos +1, end - pos -1));
+  pos = end + 2;
+
+  for(int i = 0; i < count; i++){
+    if(data[pos] != '$') return {};
+    end = data.find("\r\n", pos);
+    int len = std::stoi(data.substr(pos +1, end - pos -1));
+    pos = end + 2;
+
+    args.push_back(data.substr(pos, len));
+    pos += len + 2;
+  }
+  return args;
+}
 
 void handle_client(int client_fd){
-  char* buffer[1024];
+  char buffer[1024];
   while(true){
     int r = read(client_fd, buffer, sizeof(buffer));
-    if(r < 0){
-      std::cerr << "read failed\n";
-    }
-    if(r == 0)
+    if(r <= 0)
       break;
+
+    std::vector<std::string> args = parse_command(std::string(buffer, r));
+    std::string cmd = args.empty() ? "" : args[0];
+    for (char &c : cmd) c = toupper(c);
+    
+    std::string reply;
+    if(cmd == "PING"){
+      reply = "+PONG\r\n";
+    }else if(cmd == "ECHO" && args.size() > 1){
+      reply = "$" + std::to_string(args[1].size()) + "\r\n" + args[1] + "\r\n";
+    }
       
-    const char* reply = "+PONG\r\n";
-    int sent = send(client_fd, reply, strlen(reply), 0);
+    int sent = send(client_fd, reply.data(), reply.size(), 0);
     if(sent < 0){
       std::cerr << "send failed\n";
+      break;
     }
   }
   close(client_fd);
